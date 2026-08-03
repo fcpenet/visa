@@ -2,41 +2,43 @@ import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
-import { savingsHistory, userSettings } from "@/lib/db/schema";
-import { getSession } from "@/lib/session";
+import { roadmaps, savingsHistory } from "@/lib/db/schema";
+import { requireSession } from "@/lib/session";
+import { resolveRoadmap } from "@/lib/roadmaps";
 import { pickSettings, validateSettings } from "@/lib/validate";
 import { currentMonth, toEur } from "@/lib/utils";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(req: NextRequest) {
+  const user = await requireSession();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const [settings, history] = await Promise.all([
-    db.select().from(userSettings).where(eq(userSettings.userId, session.user.id)).limit(1),
-    db.select().from(savingsHistory).where(eq(savingsHistory.userId, session.user.id)),
-  ]);
+  const roadmap = await resolveRoadmap(user.id, req.nextUrl.searchParams.get("roadmapId"));
+  if (!roadmap) return NextResponse.json({ settings: null, history: [] });
+
+  const history = await db
+    .select()
+    .from(savingsHistory)
+    .where(eq(savingsHistory.roadmapId, roadmap.id));
 
   return NextResponse.json({
-    settings: settings[0] || null,
+    settings: roadmap,
     history: history.sort((a, b) => a.month.localeCompare(b.month)),
   });
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireSession();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const patch = pickSettings(await req.json());
+  const body = await req.json();
+  const patch = pickSettings(body);
   const invalid = validateSettings(patch);
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
 
-  const existing = await db
-    .select()
-    .from(userSettings)
-    .where(eq(userSettings.userId, session.user.id))
-    .limit(1);
+  const roadmap = await resolveRoadmap(user.id, body?.roadmapId);
+  if (!roadmap) return NextResponse.json({ error: "No roadmap selected" }, { status: 409 });
 
-  const rate = patch.eurLocalRate ?? existing[0]?.eurLocalRate ?? 70.5;
+  const rate = patch.eurLocalRate ?? roadmap.eurLocalRate ?? 70.5;
   const values = {
     ...patch,
     ...(patch.currentSavingsLocal !== undefined
@@ -45,13 +47,9 @@ export async function POST(req: NextRequest) {
     updatedAt: new Date(),
   };
 
-  if (existing.length > 0) {
-    await db.update(userSettings).set(values).where(eq(userSettings.userId, session.user.id));
-  } else {
-    await db.insert(userSettings).values({ id: nanoid(), userId: session.user.id, ...values });
-  }
+  await db.update(roadmaps).set(values).where(eq(roadmaps.id, roadmap.id));
 
-  // Log a monthly snapshot; one row per user per month.
+  // Log a monthly snapshot; one row per roadmap per month.
   if (patch.currentSavingsLocal !== undefined) {
     const month = currentMonth();
     const amountEur = toEur(patch.currentSavingsLocal, rate);
@@ -60,14 +58,14 @@ export async function POST(req: NextRequest) {
       .insert(savingsHistory)
       .values({
         id: nanoid(),
-        userId: session.user.id,
+        roadmapId: roadmap.id,
         amountLocal: patch.currentSavingsLocal,
         amountEur,
         exchangeRate: rate,
         month,
       })
       .onConflictDoUpdate({
-        target: [savingsHistory.userId, savingsHistory.month],
+        target: [savingsHistory.roadmapId, savingsHistory.month],
         set: { amountLocal: patch.currentSavingsLocal, amountEur, exchangeRate: rate },
       });
   }

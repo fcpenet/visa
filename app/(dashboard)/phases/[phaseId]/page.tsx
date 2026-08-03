@@ -15,9 +15,9 @@ export const dynamic = "force-dynamic";
 
 export default async function PhaseDetailPage({ params }: { params: { phaseId: string } }) {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
+  if (!auth?.roadmap) redirect("/onboarding");
 
-  const userTasks = await getUserTasks(auth.user.id, auth.settings);
+  const userTasks = await getUserTasks(auth.roadmap.id, auth.roadmap);
   const phases = groupTasksByPhase(userTasks);
   const phase = phases.find((p) => p.phaseId === params.phaseId);
   if (!phase) notFound();

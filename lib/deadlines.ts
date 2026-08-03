@@ -1,6 +1,6 @@
 // Deadlines derive from the user's target dates, so every user sees their own calendar.
 
-import type { UserSettings } from "./db/schema";
+import type { Roadmap } from "./db/schema";
 import { addDays, addMonths, daysUntil } from "./utils";
 
 export type Deadline = {
@@ -13,7 +13,7 @@ export type Deadline = {
   daysLeft: number | null;
 };
 
-export function getDeadlines(s: UserSettings): Deadline[] {
+export function getDeadlines(s: Roadmap): Deadline[] {
   const apply = s.visaApplicationDate;
   const move = s.finalMoveDate;
   const year = new Date().getFullYear();

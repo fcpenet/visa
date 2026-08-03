@@ -8,7 +8,8 @@ import { requireUser } from "@/lib/session";
 import { currentPhase, getUserTasks, groupTasksByPhase, taskStats } from "@/lib/tasks";
 import { getDeadlines, urgentDeadlines } from "@/lib/deadlines";
 import { oneTimeCosts, totalCosts } from "@/lib/finance";
-import { daysUntil, formatEur } from "@/lib/utils";
+import { savingsStatus } from "@/lib/savings";
+import { daysUntil } from "@/lib/utils";
 import { TerminalCard } from "@/components/ui/TerminalCard";
 import { Badge } from "@/components/ui/Badge";
 import { ProgressBar } from "@/components/ui/ProgressBar";
@@ -24,11 +25,11 @@ export const dynamic = "force-dynamic";
 
 export default async function DashboardPage() {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
-  const { settings, user } = auth;
+  if (!auth?.roadmap) redirect("/onboarding");
+  const settings = auth.roadmap;
 
   const [userTasks, configRows] = await Promise.all([
-    getUserTasks(user.id, settings),
+    getUserTasks(settings.id, settings),
     db
       .select()
       .from(countryConfigs)
@@ -49,6 +50,7 @@ export default async function DashboardPage() {
   const deadlines = getDeadlines(settings);
   const alerts = urgentDeadlines(deadlines);
   const targetEur = totalCosts(oneTimeCosts(settings));
+  const goal = savingsStatus(settings, targetEur);
 
   const welcome = `${settings.originCountry} → ${settings.destinationCity}, ${settings.destinationCountry} · ${config?.visaLabel ?? settings.visaType} · ${stats.remaining} tasks remaining`;
 
@@ -66,7 +68,11 @@ export default async function DashboardPage() {
           { label: "tasks completed", value: `${stats.completed}/${stats.total}` },
           { label: "critical pending", value: `${stats.criticalPending.length}`, tone: stats.criticalPending.length > 0 ? "warning" : "success" },
           { label: "phases done", value: `${phases.filter((p) => p.status === "COMPLETE").length}/${phases.length}` },
-          { label: "one-time budget", value: formatEur(targetEur) },
+          {
+            label: "savings goal",
+            value: `${Math.round(goal.progress)}%`,
+            tone: goal.state === "REACHED" ? "success" : goal.onSchedule === false ? "warning" : "default",
+          },
         ]}
       />
 
@@ -110,13 +116,7 @@ export default async function DashboardPage() {
 
           <div className="mt-4 pt-4 border-t border-line">
             <p className="mono-label mb-3">savings vs one-time relocation costs</p>
-            <SavingsTracker
-              currentSavingsLocal={settings.currentSavingsLocal}
-              monthlySavingsLocal={settings.monthlySavingsLocal}
-              eurLocalRate={settings.eurLocalRate}
-              localCurrency={settings.localCurrency}
-              targetEur={targetEur}
-            />
+            <SavingsTracker settings={settings} targetEur={targetEur} />
           </div>
         </TerminalCard>
       </div>

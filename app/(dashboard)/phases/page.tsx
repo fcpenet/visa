@@ -11,9 +11,9 @@ export const dynamic = "force-dynamic";
 
 export default async function PhasesPage() {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
+  if (!auth?.roadmap) redirect("/onboarding");
 
-  const userTasks = await getUserTasks(auth.user.id, auth.settings);
+  const userTasks = await getUserTasks(auth.roadmap.id, auth.roadmap);
   const phases = groupTasksByPhase(userTasks);
   const stats = taskStats(userTasks);
 
@@ -35,8 +35,8 @@ export default async function PhasesPage() {
 
       {phases.length === 0 ? (
         <p className="font-mono text-sm text-fg-secondary">
-          No task templates seeded for {auth.settings.originCountry} →{" "}
-          {auth.settings.destinationCountry} ({auth.settings.visaType}). Run{" "}
+          No task templates seeded for {auth.roadmap.originCountry} →{" "}
+          {auth.roadmap.destinationCountry} ({auth.roadmap.visaType}). Run{" "}
           <code className="text-accent">npm run db:seed</code>.
         </p>
       ) : (

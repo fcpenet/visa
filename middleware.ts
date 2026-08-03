@@ -10,6 +10,7 @@ const PROTECTED_ROUTES = [
   "/deadlines",
   "/resources",
   "/spain-setup",
+  "/roadmaps",
 ];
 
 export async function middleware(request: NextRequest) {

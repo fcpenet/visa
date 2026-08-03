@@ -23,9 +23,16 @@ const STEPS = [
 export function OnboardingWizard({
   configs,
   userName,
+  endpoint = "/api/onboarding",
+  heading,
+  submitLabel = "$ generate roadmap",
 }: {
   configs: CountryConfig[];
   userName: string;
+  /** "/api/onboarding" for the first roadmap, "/api/roadmaps" for later ones. */
+  endpoint?: string;
+  heading?: string;
+  submitLabel?: string;
 }) {
   const [step, setStep] = useState(1);
   const [data, setData] = useState<OnboardingData>(INITIAL_DATA);
@@ -39,7 +46,7 @@ export function OnboardingWizard({
     setSaving(true);
     setError("");
 
-    const res = await fetch("/api/onboarding", {
+    const res = await fetch(endpoint, {
       method: "POST",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify(data),
@@ -63,7 +70,7 @@ export function OnboardingWizard({
       <div className="mb-6 text-center">
         <Logo className="text-2xl" />
         <p className="text-fg-secondary font-mono text-sm mt-1">
-          welcome, {userName} — let&apos;s build your roadmap
+          {heading ?? `welcome, ${userName} — let's build your roadmap`}
         </p>
       </div>
 
@@ -123,7 +130,7 @@ export function OnboardingWizard({
                 disabled={saving}
                 className="flex-1 bg-accent text-bg-primary font-mono font-bold py-2 rounded hover:bg-accent/90 transition-colors disabled:opacity-50"
               >
-                {saving ? "generating roadmap..." : "$ generate roadmap"}
+                {saving ? "generating roadmap..." : submitLabel}
               </button>
             )}
           </div>

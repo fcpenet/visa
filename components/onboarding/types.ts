@@ -25,6 +25,7 @@ export type OnboardingData = {
   hasCondoOrMortgage: boolean;
   condoAmortizationLocal: number;
   livingExpensesLocal: number;
+  obligations: Array<{ label: string; amountLocal: number }>;
   // Step 5
   visaApplicationDate: string;
   finalMoveDate: string;
@@ -58,6 +59,7 @@ export const INITIAL_DATA: OnboardingData = {
   hasCondoOrMortgage: false,
   condoAmortizationLocal: 0,
   livingExpensesLocal: 0,
+  obligations: [],
   visaApplicationDate: "",
   finalMoveDate: "",
 };

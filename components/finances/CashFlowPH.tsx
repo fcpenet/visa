@@ -1,18 +1,23 @@
 "use client";
 
-import type { UserSettings } from "@/lib/db/schema";
+import type { Roadmap, UserObligation } from "@/lib/db/schema";
 import { originCashFlow } from "@/lib/finance";
 import { currencySymbol, formatEur, formatLocal } from "@/lib/utils";
 import { InlineNumber } from "./InlineNumber";
+import { ObligationRows } from "./ObligationRows";
 
 export function CashFlowPH({
   settings,
+  obligations,
   onChange,
+  onObligationsChange,
 }: {
-  settings: UserSettings;
-  onChange: (patch: Partial<UserSettings>) => void;
+  settings: Roadmap;
+  obligations: UserObligation[];
+  onChange: (patch: Partial<Roadmap>) => void;
+  onObligationsChange: (obligations: UserObligation[]) => void;
 }) {
-  const flow = originCashFlow(settings);
+  const flow = originCashFlow(settings, obligations);
   const symbol = currencySymbol(settings.localCurrency);
 
   return (
@@ -76,6 +81,12 @@ export function CashFlowPH({
           onCommit={(livingExpensesLocal) => onChange({ livingExpensesLocal })}
         />
       </Row>
+
+      <ObligationRows
+        obligations={obligations}
+        localCurrency={settings.localCurrency}
+        onChanged={onObligationsChange}
+      />
 
       <Row label="Net savings capacity" total accent>
         <span className="font-mono text-sm text-accent tabular-nums">

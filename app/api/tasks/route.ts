@@ -3,20 +3,22 @@ import { and, eq } from "drizzle-orm";
 import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
 import { tasks } from "@/lib/db/schema";
-import { getSession, getUserSettings } from "@/lib/session";
+import { requireSession } from "@/lib/session";
+import { resolveRoadmap } from "@/lib/roadmaps";
 import { getUserTasks, groupTasksByPhase, taskStats } from "@/lib/tasks";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+export async function GET(req: NextRequest) {
+  const user = await requireSession();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const settings = await getUserSettings(session.user.id);
-  if (!settings) return NextResponse.json({ phases: [], totalTasks: 0, completedTasks: 0 });
+  const roadmap = await resolveRoadmap(user.id, req.nextUrl.searchParams.get("roadmapId"));
+  if (!roadmap) return NextResponse.json({ phases: [], totalTasks: 0, completedTasks: 0 });
 
-  const userTasks = await getUserTasks(session.user.id, settings);
+  const userTasks = await getUserTasks(roadmap.id, roadmap);
   const stats = taskStats(userTasks);
 
   return NextResponse.json({
+    roadmapId: roadmap.id,
     phases: groupTasksByPhase(userTasks),
     totalTasks: stats.total,
     completedTasks: stats.completed,
@@ -24,12 +26,15 @@ export async function GET() {
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireSession();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
   const body = await req.json();
   const taskKey = typeof body.taskKey === "string" ? body.taskKey : null;
   if (!taskKey) return NextResponse.json({ error: "taskKey is required" }, { status: 400 });
+
+  const roadmap = await resolveRoadmap(user.id, body.roadmapId);
+  if (!roadmap) return NextResponse.json({ error: "No roadmap selected" }, { status: 409 });
 
   const completed = Boolean(body.completed);
   const notes = typeof body.notes === "string" ? body.notes : null;
@@ -37,7 +42,7 @@ export async function POST(req: NextRequest) {
   const existing = await db
     .select()
     .from(tasks)
-    .where(and(eq(tasks.userId, session.user.id), eq(tasks.taskKey, taskKey)))
+    .where(and(eq(tasks.roadmapId, roadmap.id), eq(tasks.taskKey, taskKey)))
     .limit(1);
 
   if (existing.length > 0) {
@@ -58,7 +63,7 @@ export async function POST(req: NextRequest) {
     .insert(tasks)
     .values({
       id: nanoid(),
-      userId: session.user.id,
+      roadmapId: roadmap.id,
       taskKey,
       completed,
       completedAt: completed ? new Date() : null,

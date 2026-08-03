@@ -13,8 +13,8 @@ export default async function OnboardingPage() {
   const auth = await requireUser();
   if (!auth) redirect("/login");
 
-  // Already onboarded but missing the cookie (new device) — re-issue it and move on.
-  if (auth.settings?.onboardingCompleted) redirect("/api/onboarding");
+  // Already has a roadmap but missing the cookie (new device) — re-issue and move on.
+  if (auth.roadmap) redirect("/api/onboarding");
 
   const configs = await db
     .select()

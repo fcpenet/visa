@@ -3,7 +3,7 @@
 import { and, eq } from "drizzle-orm";
 import { db } from "./db";
 import { taskTemplates, tasks } from "./db/schema";
-import type { TaskTemplate, UserSettings } from "./db/schema";
+import type { Roadmap, TaskTemplate } from "./db/schema";
 
 export type UserTask = TaskTemplate & {
   completed: boolean;
@@ -22,8 +22,8 @@ export type PhaseGroup = {
 };
 
 export async function getUserTasks(
-  userId: string,
-  settings: UserSettings
+  roadmapId: string,
+  settings: Roadmap
 ): Promise<UserTask[]> {
   // 1. Get all templates for this user's journey
   const templates = await db
@@ -50,7 +50,7 @@ export async function getUserTasks(
   const completions = await db
     .select()
     .from(tasks)
-    .where(eq(tasks.userId, userId));
+    .where(eq(tasks.roadmapId, roadmapId));
 
   const completionMap = new Map(completions.map((t) => [t.taskKey, t]));
 

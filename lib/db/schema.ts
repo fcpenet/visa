@@ -136,10 +136,12 @@ export const taskTemplates = sqliteTable("task_templates", {
 
 // ─── PER-USER TABLES ─────────────────────────────────────────
 
-// User settings — one row per user, fully personalized
-export const userSettings = sqliteTable("user_settings", {
+// Roadmaps — one row per journey. A user may hold several (Spain DNV, Portugal D8,
+// …) and each is fully self-contained: its own profile, money, dates and progress.
+export const roadmaps = sqliteTable("roadmaps", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }).unique(),
+  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  name: text("name").notNull().default("My roadmap"),  // "Spain DNV", "Portugal backup"
 
   // ── Journey profile (set during onboarding) ──
   originCountry: text("origin_country").notNull().default("PH"),
@@ -185,28 +187,30 @@ export const userSettings = sqliteTable("user_settings", {
 
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
-});
+}, (table) => ({
+  userIdx: index("roadmaps_user_idx").on(table.userId),
+}));
 
-// Task completion — one row per user per task
+// Task completion — one row per roadmap per task
 export const tasks = sqliteTable("tasks", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roadmapId: text("roadmap_id").notNull().references(() => roadmaps.id, { onDelete: "cascade" }),
   taskKey: text("task_key").notNull(),
-  // references taskTemplates.taskKey for the user's journey profile
+  // references taskTemplates.taskKey for the roadmap's journey profile
   completed: integer("completed", { mode: "boolean" }).notNull().default(false),
   completedAt: integer("completed_at", { mode: "timestamp" }),
   notes: text("notes"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
   updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
 }, (table) => ({
-  userTaskUnique: unique("tasks_user_task_unique").on(table.userId, table.taskKey),
-  userIdx: index("tasks_user_idx").on(table.userId),
+  roadmapTaskUnique: unique("tasks_roadmap_task_unique").on(table.roadmapId, table.taskKey),
+  roadmapIdx: index("tasks_roadmap_idx").on(table.roadmapId),
 }));
 
-// Savings history — monthly snapshots per user
+// Savings history — monthly snapshots per roadmap
 export const savingsHistory = sqliteTable("savings_history", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roadmapId: text("roadmap_id").notNull().references(() => roadmaps.id, { onDelete: "cascade" }),
   amountLocal: real("amount_local").notNull(),
   amountEur: real("amount_eur").notNull(),
   exchangeRate: real("exchange_rate").notNull(),
@@ -214,18 +218,48 @@ export const savingsHistory = sqliteTable("savings_history", {
   notes: text("notes"),
   createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
 }, (table) => ({
-  userMonthUnique: unique("savings_user_month_unique").on(table.userId, table.month),
-  userIdx: index("savings_user_idx").on(table.userId),
+  roadmapMonthUnique: unique("savings_roadmap_month_unique").on(table.roadmapId, table.month),
+  roadmapIdx: index("savings_roadmap_idx").on(table.roadmapId),
 }));
 
-// Deadline acknowledgments — tracks which critical alerts user has seen
+// Custom monthly obligations — user-defined deductions in the origin cash flow,
+// on top of the built-in condo/mortgage and living expenses fields.
+export const userObligations = sqliteTable("user_obligations", {
+  id: text("id").primaryKey(),
+  roadmapId: text("roadmap_id").notNull().references(() => roadmaps.id, { onDelete: "cascade" }),
+  label: text("label").notNull(),                       // "Car loan", "Tuition", "Parents"
+  amountLocal: real("amount_local").notNull(),
+  sortOrder: integer("sort_order").notNull().default(0),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
+  updatedAt: integer("updated_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
+}, (table) => ({
+  roadmapIdx: index("user_obligations_roadmap_idx").on(table.roadmapId),
+}));
+
+// Savings deposits — the transaction ledger behind roadmaps.currentSavingsLocal.
+// Each row explains one increment of that roadmap's running balance.
+export const savingsDeposits = sqliteTable("savings_deposits", {
+  id: text("id").primaryKey(),
+  roadmapId: text("roadmap_id").notNull().references(() => roadmaps.id, { onDelete: "cascade" }),
+  amountLocal: real("amount_local").notNull(),
+  amountEur: real("amount_eur").notNull(),
+  exchangeRate: real("exchange_rate").notNull(),
+  occurredOn: text("occurred_on").notNull(),            // "2026-08-14"
+  note: text("note"),
+  createdAt: integer("created_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
+}, (table) => ({
+  roadmapIdx: index("savings_deposits_roadmap_idx").on(table.roadmapId),
+  roadmapDateIdx: index("savings_deposits_roadmap_date_idx").on(table.roadmapId, table.occurredOn),
+}));
+
+// Deadline acknowledgments — tracks which critical alerts have been seen per roadmap
 export const deadlineAcknowledgments = sqliteTable("deadline_acknowledgments", {
   id: text("id").primaryKey(),
-  userId: text("user_id").notNull().references(() => users.id, { onDelete: "cascade" }),
+  roadmapId: text("roadmap_id").notNull().references(() => roadmaps.id, { onDelete: "cascade" }),
   deadlineKey: text("deadline_key").notNull(),
   acknowledgedAt: integer("acknowledged_at", { mode: "timestamp" }).notNull().default(sql`(unixepoch())`),
 }, (table) => ({
-  userDeadlineUnique: unique("deadline_user_unique").on(table.userId, table.deadlineKey),
+  roadmapDeadlineUnique: unique("deadline_roadmap_unique").on(table.roadmapId, table.deadlineKey),
 }));
 
 // ─── INFERRED TYPES ──────────────────────────────────────────
@@ -233,8 +267,12 @@ export const deadlineAcknowledgments = sqliteTable("deadline_acknowledgments", {
 export type User = typeof users.$inferSelect;
 export type CountryConfig = typeof countryConfigs.$inferSelect;
 export type TaskTemplate = typeof taskTemplates.$inferSelect;
-export type UserSettings = typeof userSettings.$inferSelect;
-export type NewUserSettings = typeof userSettings.$inferInsert;
+export type Roadmap = typeof roadmaps.$inferSelect;
+export type NewRoadmap = typeof roadmaps.$inferInsert;
+/** @deprecated Kept as an alias while call sites migrate to Roadmap. */
+export type UserSettings = Roadmap;
 export type Task = typeof tasks.$inferSelect;
 export type SavingsEntry = typeof savingsHistory.$inferSelect;
+export type SavingsDeposit = typeof savingsDeposits.$inferSelect;
+export type UserObligation = typeof userObligations.$inferSelect;
 export type DeadlineAcknowledgment = typeof deadlineAcknowledgments.$inferSelect;

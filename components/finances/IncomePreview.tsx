@@ -1,6 +1,6 @@
 "use client";
 
-import type { CountryConfig, UserSettings } from "@/lib/db/schema";
+import type { CountryConfig, Roadmap } from "@/lib/db/schema";
 import { budgetTotals, destinationBudget, destinationIncome } from "@/lib/finance";
 import { formatEur } from "@/lib/utils";
 
@@ -8,7 +8,7 @@ export function IncomePreview({
   settings,
   config,
 }: {
-  settings: UserSettings;
+  settings: Roadmap;
   config: CountryConfig | null;
 }) {
   const income = destinationIncome(settings, config);

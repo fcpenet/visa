@@ -1,40 +1,34 @@
 import { NextRequest, NextResponse } from "next/server";
 import { eq } from "drizzle-orm";
-import { nanoid } from "nanoid";
 import { db } from "@/lib/db";
-import { userSettings } from "@/lib/db/schema";
-import { getSession } from "@/lib/session";
+import { roadmaps } from "@/lib/db/schema";
+import { requireSession } from "@/lib/session";
+import { resolveRoadmap } from "@/lib/roadmaps";
 import { pickSettings, validateSettings } from "@/lib/validate";
 import { toEur } from "@/lib/utils";
 
-export async function GET() {
-  const session = await getSession();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+/** Settings are a view onto the active roadmap; pass ?roadmapId= to target another. */
+export async function GET(req: NextRequest) {
+  const user = await requireSession();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const rows = await db
-    .select()
-    .from(userSettings)
-    .where(eq(userSettings.userId, session.user.id))
-    .limit(1);
-
-  return NextResponse.json({ settings: rows[0] ?? null });
+  const roadmap = await resolveRoadmap(user.id, req.nextUrl.searchParams.get("roadmapId"));
+  return NextResponse.json({ settings: roadmap });
 }
 
 export async function POST(req: NextRequest) {
-  const session = await getSession();
-  if (!session?.user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
+  const user = await requireSession();
+  if (!user) return NextResponse.json({ error: "Unauthorized" }, { status: 401 });
 
-  const patch = pickSettings(await req.json());
+  const body = await req.json();
+  const patch = pickSettings(body);
   const invalid = validateSettings(patch);
   if (invalid) return NextResponse.json({ error: invalid }, { status: 400 });
 
-  const existing = await db
-    .select()
-    .from(userSettings)
-    .where(eq(userSettings.userId, session.user.id))
-    .limit(1);
+  const roadmap = await resolveRoadmap(user.id, body?.roadmapId);
+  if (!roadmap) return NextResponse.json({ error: "No roadmap selected" }, { status: 409 });
 
-  const rate = patch.eurLocalRate ?? existing[0]?.eurLocalRate ?? 70.5;
+  const rate = patch.eurLocalRate ?? roadmap.eurLocalRate ?? 70.5;
   const values = {
     ...patch,
     ...(patch.currentSavingsLocal !== undefined
@@ -43,19 +37,11 @@ export async function POST(req: NextRequest) {
     updatedAt: new Date(),
   };
 
-  if (existing.length > 0) {
-    const updated = await db
-      .update(userSettings)
-      .set(values)
-      .where(eq(userSettings.userId, session.user.id))
-      .returning();
-    return NextResponse.json({ settings: updated[0] });
-  }
-
-  const created = await db
-    .insert(userSettings)
-    .values({ id: nanoid(), userId: session.user.id, ...values })
+  const [updated] = await db
+    .update(roadmaps)
+    .set(values)
+    .where(eq(roadmaps.id, roadmap.id))
     .returning();
 
-  return NextResponse.json({ settings: created[0] });
+  return NextResponse.json({ settings: updated });
 }

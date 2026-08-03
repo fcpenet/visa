@@ -11,7 +11,9 @@
     "db:migrate": "drizzle-kit migrate",
     "db:push": "drizzle-kit push",
     "db:studio": "drizzle-kit studio",
-    "db:seed": "tsx lib/db/seed.ts"
+    "db:seed": "tsx lib/db/seed.ts",
+    "db:check": "tsx scripts/healthcheck.ts",
+    "db:migrate:roadmaps": "tsx scripts/migrate-to-roadmaps.ts"
   },
   "dependencies": {
     "@libsql/client": "^0.14.0",

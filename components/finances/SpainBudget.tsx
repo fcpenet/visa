@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { UserSettings } from "@/lib/db/schema";
+import type { Roadmap } from "@/lib/db/schema";
 import { budgetTotals, destinationBudget } from "@/lib/finance";
 import { formatEur } from "@/lib/utils";
 import { InlineNumber } from "./InlineNumber";
@@ -10,7 +10,7 @@ import { InlineNumber } from "./InlineNumber";
  * Budget lines are pre-filled from the destination city and adjustable locally.
  * They are planning figures, not persisted user state.
  */
-export function SpainBudget({ settings }: { settings: UserSettings }) {
+export function SpainBudget({ settings }: { settings: Roadmap }) {
   const [lines, setLines] = useState(() => destinationBudget(settings));
 
   // Re-seed when the journey profile changes (city, applicants, pets).

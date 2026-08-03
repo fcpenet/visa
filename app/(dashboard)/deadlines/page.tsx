@@ -11,8 +11,8 @@ export const dynamic = "force-dynamic";
 
 export default async function DeadlinesPage() {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
-  const { settings } = auth;
+  if (!auth?.roadmap) redirect("/onboarding");
+  const settings = auth.roadmap;
 
   const deadlines = getDeadlines(settings);
   const upcoming = deadlines.filter((d) => d.daysLeft === null || d.daysLeft >= 0);

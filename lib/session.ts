@@ -1,29 +1,31 @@
 import { headers } from "next/headers";
-import { eq } from "drizzle-orm";
 import { auth } from "./auth";
-import { db } from "./db";
-import { userSettings } from "./db/schema";
-import type { UserSettings } from "./db/schema";
+import { getActiveRoadmap, listRoadmaps } from "./roadmaps";
+import type { Roadmap } from "./db/schema";
 
 export async function getSession() {
   return auth.api.getSession({ headers: await headers() });
 }
 
-export async function getUserSettings(userId: string): Promise<UserSettings | null> {
-  const rows = await db
-    .select()
-    .from(userSettings)
-    .where(eq(userSettings.userId, userId))
-    .limit(1);
-
-  return rows[0] ?? null;
-}
-
-/** Session + settings in one call — the shape every dashboard page needs. */
-export async function requireUser() {
+/** Session + the roadmap in view + the full list for the switcher. */
+export async function requireUser(): Promise<{
+  user: { id: string; name: string; email: string };
+  roadmap: Roadmap | null;
+  roadmaps: Roadmap[];
+} | null> {
   const session = await getSession();
   if (!session?.user) return null;
 
-  const settings = await getUserSettings(session.user.id);
-  return { user: session.user, settings };
+  const [roadmap, all] = await Promise.all([
+    getActiveRoadmap(session.user.id),
+    listRoadmaps(session.user.id),
+  ]);
+
+  return { user: session.user, roadmap, roadmaps: all };
+}
+
+/** Session only, for API routes that resolve their own roadmap. */
+export async function requireSession() {
+  const session = await getSession();
+  return session?.user ?? null;
 }

@@ -2,10 +2,6 @@
 // Usage: npm run db:seed
 
 import { config as loadEnv } from "dotenv";
-loadEnv({ path: ".env.local" });
-
-import { db } from "./index";
-import { countryConfigs, taskTemplates } from "./schema";
 import { PH_ES_DNV_TASKS } from "./seed-data";
 
 const ORIGIN = "PH";
@@ -13,6 +9,18 @@ const DEST = "ES";
 const VISA = "DNV";
 
 async function seed() {
+  // Load the env BEFORE importing the db module. Static `import` statements are
+  // hoisted and would evaluate lib/db/index.ts first, which reads
+  // TURSO_DATABASE_URL at module scope — it would silently fall back to the
+  // local SQLite file and seed the wrong database.
+  loadEnv({ path: ".env.local" });
+
+  const { db } = await import("./index");
+  const { countryConfigs, taskTemplates } = await import("./schema");
+
+  const target = process.env.TURSO_DATABASE_URL || "file:./local.db";
+  console.log(`seeding ${target}`);
+
   await db
     .insert(countryConfigs)
     .values([

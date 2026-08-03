@@ -1,7 +1,7 @@
 // Financial model. Everything derives from userSettings + countryConfig,
 // so changing the EUR/local rate recalculates the whole page.
 
-import type { CountryConfig, UserSettings } from "./db/schema";
+import type { CountryConfig, Roadmap } from "./db/schema";
 import { toEur } from "./utils";
 
 // ─── PHILIPPINES / ORIGIN CASH FLOW ──────────────────────────
@@ -30,6 +30,9 @@ export function governmentContributions(monthlyGross: number): number {
   return sss + philhealth + pagibig;
 }
 
+/** A user-defined monthly obligation. Matches the shape of userObligations rows. */
+export type ObligationLine = { label: string; amountLocal: number };
+
 export type CashFlow = {
   base: number;
   nightDiff: number;
@@ -40,12 +43,13 @@ export type CashFlow = {
   contributions: number;
   condo: number;
   living: number;
+  customObligations: number;
   netSavings: number;
   grossEur: number;
   netSavingsEur: number;
 };
 
-export function originCashFlow(s: UserSettings): CashFlow {
+export function originCashFlow(s: Roadmap, obligations: ObligationLine[] = []): CashFlow {
   const base = s.baseMonthlyLocal;
   const nightDiff = s.hasNightDiff ? base * (s.nightDiffPercent / 100) : 0;
   const thirteenthMonth = s.has13thMonth ? base / 12 : 0;
@@ -59,7 +63,8 @@ export function originCashFlow(s: UserSettings): CashFlow {
   const contributions = governmentContributions(gross);
   const condo = s.hasCondoOrMortgage ? s.condoAmortizationLocal : 0;
   const living = s.livingExpensesLocal;
-  const netSavings = gross - birTax - contributions - condo - living;
+  const customObligations = obligations.reduce((sum, o) => sum + (o.amountLocal || 0), 0);
+  const netSavings = gross - birTax - contributions - condo - living - customObligations;
 
   return {
     base,
@@ -71,6 +76,7 @@ export function originCashFlow(s: UserSettings): CashFlow {
     contributions,
     condo,
     living,
+    customObligations,
     netSavings,
     grossEur: toEur(gross, s.eurLocalRate),
     netSavingsEur: toEur(netSavings, s.eurLocalRate),
@@ -92,7 +98,7 @@ const CITY_RENT: Record<string, [lean: number, comfortable: number]> = {
   Porto: [800, 1_200],
 };
 
-export function destinationBudget(s: UserSettings): BudgetLine[] {
+export function destinationBudget(s: Roadmap): BudgetLine[] {
   const [rentLean, rentComfortable] = CITY_RENT[s.destinationCity] ?? [850, 1_250];
   const couple = s.applicantType !== "single";
   const people = couple ? 2 : 1;
@@ -149,7 +155,7 @@ export type IncomePreview = {
 };
 
 export function destinationIncome(
-  s: UserSettings,
+  s: Roadmap,
   config: CountryConfig | null
 ): IncomePreview {
   const flow = originCashFlow(s);
@@ -184,7 +190,7 @@ export function destinationIncome(
 
 export type CostLine = { key: string; label: string; amountEur: number };
 
-export function oneTimeCosts(s: UserSettings): CostLine[] {
+export function oneTimeCosts(s: Roadmap): CostLine[] {
   const couple = s.applicantType !== "single";
   const applicants = couple ? 2 : 1;
 
@@ -224,7 +230,7 @@ export function totalCosts(lines: CostLine[]) {
 export type ProjectionPoint = { month: string; actualEur: number | null; projectedEur: number };
 
 export function savingsProjection(
-  s: UserSettings,
+  s: Roadmap,
   history: Array<{ month: string; amountEur: number }>,
   targetEur: number,
   months = 24

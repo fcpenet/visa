@@ -1,7 +1,7 @@
 "use client";
 
 import { useEffect, useState } from "react";
-import type { UserSettings } from "@/lib/db/schema";
+import type { Roadmap } from "@/lib/db/schema";
 import { oneTimeCosts, totalCosts } from "@/lib/finance";
 import { formatEur } from "@/lib/utils";
 import { InlineNumber } from "./InlineNumber";
@@ -10,7 +10,7 @@ export function OneTimeCosts({
   settings,
   onTotalChange,
 }: {
-  settings: UserSettings;
+  settings: Roadmap;
   onTotalChange?: (total: number) => void;
 }) {
   const [lines, setLines] = useState(() => oneTimeCosts(settings));

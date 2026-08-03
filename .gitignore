@@ -21,3 +21,6 @@ yarn-error.log*
 .vercel
 next-env.d.ts
 tsconfig.tsbuildinfo
+
+# stale pre-migration snapshot
+local.db.pre-roadmaps.bak

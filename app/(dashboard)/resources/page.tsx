@@ -10,8 +10,8 @@ export const dynamic = "force-dynamic";
 
 export default async function ResourcesPage() {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
-  const { settings } = auth;
+  if (!auth?.roadmap) redirect("/onboarding");
+  const settings = auth.roadmap;
 
   const categories = filterResources({
     originCountry: settings.originCountry,

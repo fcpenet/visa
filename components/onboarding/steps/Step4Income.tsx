@@ -4,6 +4,7 @@ import type { CountryConfig } from "@/lib/db/schema";
 import { ORIGIN_COUNTRIES, originByCode } from "@/lib/journey";
 import { currencySymbol, formatEur, toEur } from "@/lib/utils";
 import { NumberField, OptionCard, Toggle } from "../Field";
+import { ObligationBuilder } from "../ObligationBuilder";
 import type { StepProps } from "../types";
 
 export function Step4Income({ data, update, configs }: StepProps & { configs: CountryConfig[] }) {
@@ -144,6 +145,12 @@ export function Step4Income({ data, update, configs }: StepProps & { configs: Co
           prefix={symbol}
           value={data.livingExpensesLocal}
           onChange={(livingExpensesLocal) => update({ livingExpensesLocal })}
+        />
+
+        <ObligationBuilder
+          obligations={data.obligations}
+          symbol={symbol}
+          onChange={(obligations) => update({ obligations })}
         />
       </div>
 

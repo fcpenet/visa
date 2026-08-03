@@ -1,8 +1,13 @@
 import type { Metadata } from "next";
 import { redirect } from "next/navigation";
-import { and, eq } from "drizzle-orm";
+import { and, asc, desc, eq } from "drizzle-orm";
 import { db } from "@/lib/db";
-import { countryConfigs, savingsHistory } from "@/lib/db/schema";
+import {
+  countryConfigs,
+  savingsDeposits,
+  savingsHistory,
+  userObligations,
+} from "@/lib/db/schema";
 import { requireUser } from "@/lib/session";
 import { originByCode } from "@/lib/journey";
 import { FinancesPanel } from "@/components/finances/FinancesPanel";
@@ -12,10 +17,10 @@ export const dynamic = "force-dynamic";
 
 export default async function FinancesPage() {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
-  const { settings, user } = auth;
+  if (!auth?.roadmap) redirect("/onboarding");
+  const settings = auth.roadmap;
 
-  const [configRows, history] = await Promise.all([
+  const [configRows, history, deposits, obligations] = await Promise.all([
     db
       .select()
       .from(countryConfigs)
@@ -30,7 +35,17 @@ export default async function FinancesPage() {
     db
       .select({ month: savingsHistory.month, amountEur: savingsHistory.amountEur })
       .from(savingsHistory)
-      .where(eq(savingsHistory.userId, user.id)),
+      .where(eq(savingsHistory.roadmapId, settings.id)),
+    db
+      .select()
+      .from(savingsDeposits)
+      .where(eq(savingsDeposits.roadmapId, settings.id))
+      .orderBy(desc(savingsDeposits.occurredOn), desc(savingsDeposits.createdAt)),
+    db
+      .select()
+      .from(userObligations)
+      .where(eq(userObligations.roadmapId, settings.id))
+      .orderBy(asc(userObligations.sortOrder), asc(userObligations.createdAt)),
   ]);
 
   return (
@@ -49,6 +64,8 @@ export default async function FinancesPage() {
         initialSettings={settings}
         config={configRows[0] ?? null}
         history={history.sort((a, b) => a.month.localeCompare(b.month))}
+        deposits={deposits}
+        initialObligations={obligations}
         defaultRate={originByCode(settings.originCountry).eurRate}
       />
     </div>

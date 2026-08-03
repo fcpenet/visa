@@ -15,13 +15,13 @@ export const dynamic = "force-dynamic";
 
 export default async function SpainSetupPage() {
   const auth = await requireUser();
-  if (!auth?.settings) redirect("/onboarding");
-  const { settings, user } = auth;
+  if (!auth?.roadmap) redirect("/onboarding");
+  const settings = auth.roadmap;
 
   const completions = await db
     .select({ taskKey: tasks.taskKey, completed: tasks.completed, notes: tasks.notes })
     .from(tasks)
-    .where(eq(tasks.userId, user.id));
+    .where(eq(tasks.roadmapId, settings.id));
 
   const completionMap = new Map(completions.map((c) => [c.taskKey, c]));
   const milestones = filterSetupMilestones({

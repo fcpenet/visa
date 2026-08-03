@@ -1,6 +1,6 @@
 // Field whitelists — request bodies are never spread straight into the DB.
 
-import type { NewUserSettings } from "./db/schema";
+import type { NewRoadmap } from "./db/schema";
 
 const BOOLEAN_FIELDS = [
   "hasPets",
@@ -37,7 +37,7 @@ const STRING_FIELDS = [
   "finalMoveDate",
 ] as const;
 
-type SettingsPatch = Partial<Omit<NewUserSettings, "id" | "userId">>;
+type SettingsPatch = Partial<Omit<NewRoadmap, "id" | "userId" | "name">>;
 
 /** Keeps only known settings columns, coerced to the right type. */
 export function pickSettings(body: unknown): SettingsPatch {

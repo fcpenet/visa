@@ -10,13 +10,16 @@ import {
   ListChecks,
   LogOut,
   MapPinned,
+  Layers,
   Menu,
   Wallet,
   X,
 } from "lucide-react";
 import { authClient } from "@/lib/auth-client";
 import { cn } from "@/lib/utils";
+import type { Roadmap } from "@/lib/db/schema";
 import { Logo } from "@/components/ui/Logo";
+import { RoadmapSwitcher } from "@/components/roadmaps/RoadmapSwitcher";
 
 const NAV = [
   { href: "/dashboard", label: "dashboard", icon: LayoutDashboard },
@@ -25,9 +28,18 @@ const NAV = [
   { href: "/deadlines", label: "deadlines", icon: CalendarClock },
   { href: "/resources", label: "resources", icon: Library },
   { href: "/spain-setup", label: "arrival setup", icon: MapPinned },
+  { href: "/roadmaps", label: "roadmaps", icon: Layers },
 ];
 
-export function Sidebar({ userName, journey }: { userName: string; journey: string }) {
+export function Sidebar({
+  userName,
+  roadmaps,
+  activeRoadmapId,
+}: {
+  userName: string;
+  roadmaps: Roadmap[];
+  activeRoadmapId: string;
+}) {
   const [open, setOpen] = useState(false);
   const pathname = usePathname();
   const router = useRouter();
@@ -76,11 +88,16 @@ export function Sidebar({ userName, journey }: { userName: string; journey: stri
           {open ? <X size={20} /> : <Menu size={20} />}
         </button>
         <Logo />
-        <span className="font-mono text-xs text-fg-tertiary ml-auto truncate">{journey}</span>
+        <span className="font-mono text-xs text-fg-tertiary ml-auto truncate max-w-[45%]">
+          {roadmaps.find((r) => r.id === activeRoadmapId)?.name ?? ""}
+        </span>
       </div>
 
       {open && (
-        <div className="lg:hidden fixed inset-0 top-14 z-20 bg-bg-primary/95 p-4 no-print">
+        <div className="lg:hidden fixed inset-0 top-14 z-20 bg-bg-primary/95 p-4 no-print overflow-y-auto">
+          <div className="mb-4">
+            <RoadmapSwitcher roadmaps={roadmaps} activeId={activeRoadmapId} />
+          </div>
           {nav}
           <button
             type="button"
@@ -94,10 +111,13 @@ export function Sidebar({ userName, journey }: { userName: string; journey: stri
 
       {/* Desktop sidebar */}
       <aside className="hidden lg:flex flex-col w-60 shrink-0 border-r border-line bg-bg-secondary p-4 sticky top-0 h-screen no-print">
-        <Link href="/dashboard" className="block mb-1">
+        <Link href="/dashboard" className="block mb-3">
           <Logo className="text-xl" />
         </Link>
-        <p className="font-mono text-xs text-fg-tertiary mb-6 truncate">{journey}</p>
+
+        <div className="mb-5">
+          <RoadmapSwitcher roadmaps={roadmaps} activeId={activeRoadmapId} />
+        </div>
 
         {nav}
 
